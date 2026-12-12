@@ -46,6 +46,26 @@ func BuildQuery(q *Query) (string, []any) {
 	return bufStr, args
 }
 
+func writeSelectPrefix(q *Query, buf *bytes.Buffer, hasSimpleCount, hasDistinct bool) {
+	buf.WriteString("SELECT ")
+
+	useTop := q.dialect.UseTopClause && q.limit != nil && q.offset == 0
+	if hasDistinct && !hasSimpleCount {
+		buf.WriteString("DISTINCT ")
+		if useTop {
+			fmt.Fprintf(buf, "TOP (%d) ", *q.limit)
+		}
+		return
+	}
+
+	if useTop {
+		fmt.Fprintf(buf, " TOP (%d) ", *q.limit)
+	}
+	if hasSimpleCount {
+		buf.WriteString("COUNT(")
+	}
+}
+
 func buildSelectQuery(q *Query) (*bytes.Buffer, []any) {
 	buf := strmangle.GetBuffer()
 	var args []any
@@ -61,29 +81,19 @@ func buildSelectQuery(q *Query) (*bytes.Buffer, []any) {
 		buf.WriteString("SELECT COUNT(*) FROM (")
 	}
 
-	buf.WriteString("SELECT ")
-
-	if q.dialect.UseTopClause {
-		if q.limit != nil && q.offset == 0 {
-			fmt.Fprintf(buf, " TOP (%d) ", *q.limit)
-		}
-	}
-
-	if hasSimpleCount {
-		buf.WriteString("COUNT(")
-	}
-
 	hasSelectCols := len(q.selectCols) != 0
 	hasJoins := len(q.joins) != 0
 	hasDistinct := q.distinct != ""
+
+	writeSelectPrefix(q, buf, hasSimpleCount, hasDistinct)
+
 	if hasDistinct {
-		buf.WriteString("DISTINCT ")
 		if hasSimpleCount {
-			buf.WriteString("(")
-		}
-		buf.WriteString(q.distinct)
-		if hasSimpleCount {
-			buf.WriteString(")")
+			buf.WriteString("DISTINCT (")
+			buf.WriteString(q.distinct)
+			buf.WriteByte(')')
+		} else {
+			buf.WriteString(q.distinct)
 		}
 	} else if hasJoins && hasSelectCols && !hasSimpleCount {
 		selectColsWithAs := writeAsStatements(q)
