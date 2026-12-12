@@ -512,6 +512,33 @@ func TestInClause(t *testing.T) {
 	}
 }
 
+func TestTopDistinctClause(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		count bool
+		want  string
+	}{
+		{false, "SELECT DISTINCT TOP (10) t.id FROM [t];"},
+		{true, "SELECT TOP (10) COUNT(DISTINCT (t.id)) FROM [t];"},
+	}
+
+	for i, test := range tests {
+		q := &Query{
+			count:    test.count,
+			limit:    newIntPtr(10),
+			from:     []string{"t"},
+			distinct: "t.id",
+			dialect:  &drivers.Dialect{LQ: '[', RQ: ']', UseTopClause: true},
+		}
+		sql, _ := BuildQuery(q)
+		got := strings.Join(strings.Fields(sql), " ")
+		if got != test.want {
+			t.Errorf("%d) want %q, got %q", i, test.want, got)
+		}
+	}
+}
+
 func TestLimitClause(t *testing.T) {
 	t.Parallel()
 
