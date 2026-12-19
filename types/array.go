@@ -933,7 +933,17 @@ func (a Int64Array) Value() (driver.Value, error) {
 
 // Randomize for sqlboiler
 func (a *Int64Array) Randomize(nextInt func() int64, fieldType string, shouldBeNull bool) {
-	*a = Int64Array{int64(nextInt()), int64(nextInt())}
+	first, second := nextInt(), nextInt()
+	switch fieldType {
+	case "ARRAYsmallint":
+		*a = Int64Array{int64(int16(first)), int64(int16(second))}
+	case "ARRAYinteger", "ARRAY_int4":
+		*a = Int64Array{int64(int32(first)), int64(int32(second))}
+	case "ARRAYoid":
+		*a = Int64Array{int64(uint32(first)), int64(uint32(second))}
+	default:
+		*a = Int64Array{first, second}
+	}
 }
 
 // StringArray represents a one-dimensional array of the PostgreSQL character types.

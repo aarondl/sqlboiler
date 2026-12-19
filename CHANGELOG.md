@@ -4,6 +4,12 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic
 Versioning](http://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Generate PostgreSQL smallint, integer and oid array test values within their valid ranges.
+
 ## [4.19.7] - 2025-12-31
 
 ### Fixed

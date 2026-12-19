@@ -646,6 +646,40 @@ func BenchmarkFloat64ArrayValue(b *testing.B) {
 	}
 }
 
+func TestInt64ArrayRandomize(t *testing.T) {
+	const high = int64(1) << 40
+	smallints := Int64Array{high - 32768, high + 32767}
+	integers := Int64Array{high - 2147483648, high + 2147483647}
+	oids := Int64Array{high, high + 4294967295}
+	tests := []struct {
+		dbType string
+		values Int64Array
+		want   Int64Array
+	}{
+		{"ARRAYsmallint", smallints, Int64Array{-32768, 32767}},
+		{"ARRAYinteger", integers, Int64Array{-2147483648, 2147483647}},
+		{"ARRAY_int4", integers, Int64Array{-2147483648, 2147483647}},
+		{"ARRAYoid", oids, Int64Array{0, 4294967295}},
+		{"ARRAYbigint", integers, integers},
+		{"ARRAY_int8", integers, integers},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.dbType, func(t *testing.T) {
+			values := tt.values
+			var got Int64Array
+			got.Randomize(func() int64 {
+				value := values[0]
+				values = values[1:]
+				return value
+			}, tt.dbType, false)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Randomize got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestInt64ArrayScanUnsupported(t *testing.T) {
 	var arr Int64Array
 	err := arr.Scan(true)
