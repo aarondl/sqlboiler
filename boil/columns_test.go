@@ -125,6 +125,8 @@ func TestUpdateColumnSet(t *testing.T) {
 
 		// Greylist
 		{Columns: Greylist("a"), Cols: []string{"a", "b"}, PKeys: []string{"a"}, Out: []string{"a", "b"}},
+		{Columns: Greylist("b", "c"), Cols: []string{"a", "b", "c"}, PKeys: []string{"a"}, Out: []string{"b", "c"}},
+		{Columns: Greylist("a", "c"), Cols: []string{"a", "b", "c"}, PKeys: []string{"a"}, Out: []string{"a", "b", "c"}},
 	}
 
 	for i, test := range tests {

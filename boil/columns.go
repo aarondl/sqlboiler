@@ -189,8 +189,7 @@ func (c Columns) UpdateColumnSet(allColumns, pkeyCols []string) []string {
 	case columnsBlacklist:
 		return strmangle.SetComplement(strmangle.SetComplement(allColumns, pkeyCols), c.Cols)
 	case columnsGreylist:
-		// okay to modify return of SetComplement since it's a new slice
-		update := append(strmangle.SetComplement(allColumns, pkeyCols), c.Cols...)
+		update := strmangle.SetMerge(strmangle.SetComplement(allColumns, pkeyCols), c.Cols)
 		return strmangle.SortByKeys(allColumns, update)
 	default:
 		panic("not a real column list kind")
