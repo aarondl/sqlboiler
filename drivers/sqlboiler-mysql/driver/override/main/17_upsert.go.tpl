@@ -38,6 +38,16 @@ var mySQL{{$alias.UpSingular}}UniqueColumns = []string{
 {{- end}}
 }
 
+var mySQL{{$alias.UpSingular}}UniqueColumnSets = [][]string{
+{{- range $key := .Table.UniqueKeys}}
+	{
+	{{- range $col := $key}}
+		"{{$col}}",
+	{{- end}}
+	},
+{{- end}}
+}
+
 // Upsert attempts an insert using an executor, and does an update or ignore on conflict.
 // See boil.Columns documentation for how to properly use updateColumns and insertColumns.
 func (o *{{$alias.UpSingular}}) Upsert({{if .NoContext}}exec boil.Executor{{else}}ctx context.Context, exec boil.ContextExecutor{{end}}, updateColumns, insertColumns boil.Columns) error {
@@ -55,6 +65,14 @@ func (o *{{$alias.UpSingular}}) Upsert({{if .NoContext}}exec boil.Executor{{else
 
 	nzDefaults := queries.NonZeroDefaultSet({{$alias.DownSingular}}ColumnsWithDefault, o)
 	nzUniques := queries.NonZeroDefaultSet(mySQL{{$alias.UpSingular}}UniqueColumns, o)
+	if len(nzUniques) == 0 {
+		for _, set := range mySQL{{$alias.UpSingular}}UniqueColumnSets {
+			if matched := queries.NonZeroDefaultSet(set, o); len(matched) == len(set) {
+				nzUniques = matched
+				break
+			}
+		}
+	}
 
 	if len(nzUniques) == 0 {
 		return errors.New("cannot upsert with a table that cannot conflict on a unique column")

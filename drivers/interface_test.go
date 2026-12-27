@@ -1,6 +1,7 @@
 package drivers
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/aarondl/strmangle"
@@ -385,5 +386,28 @@ func TestSetRelationships(t *testing.T) {
 	}
 	if rel.ToJoinTable {
 		t.Error("should not be a join table")
+	}
+}
+
+func TestFilterUniqueKeys(t *testing.T) {
+	t.Parallel()
+
+	tbl := &Table{
+		Name: "events",
+		UniqueKeys: [][]string{
+			{"id"},
+			{"node_id", "node_type"},
+			{"node_id", "secret"},
+		},
+	}
+
+	filterUniqueKeys(tbl, nil, []string{"events.secret"})
+
+	want := [][]string{
+		{"id"},
+		{"node_id", "node_type"},
+	}
+	if !reflect.DeepEqual(tbl.UniqueKeys, want) {
+		t.Errorf("want %v, got %v", want, tbl.UniqueKeys)
 	}
 }

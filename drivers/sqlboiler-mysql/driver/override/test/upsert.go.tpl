@@ -5,7 +5,7 @@ func test{{$alias.UpPlural}}Upsert(t *testing.T) {
 	if len({{$alias.DownSingular}}AllColumns) == len({{$alias.DownSingular}}PrimaryKeyColumns) {
 		t.Skip("Skipping table with only primary key columns")
 	}
-	if len(mySQL{{$alias.UpSingular}}UniqueColumns) == 0 {
+	if len(mySQL{{$alias.UpSingular}}UniqueColumns) == 0 && len(mySQL{{$alias.UpSingular}}UniqueColumnSets) == 0 {
 		t.Skip("Skipping table with no unique columns to conflict on")
 	}
 
