@@ -110,6 +110,12 @@ type TableColumnTypeTranslator interface {
 	TranslateTableColumnType(c Column, tableName string) Column
 }
 
+// UniqueKeyConstructor optionally provides all unique key column sets (including
+// composite unique keys) for a table.
+type UniqueKeyConstructor interface {
+	UniqueKeyInfo(schema, tableName string) ([][]string, error)
+}
+
 // Tables returns the metadata for all tables, minus the tables
 // specified in the blacklist.
 func Tables(c Constructor, schema string, whitelist, blacklist []string) ([]Table, error) {
@@ -218,8 +224,15 @@ func table(c Constructor, schema string, name string, whitelist, blacklist []str
 		return Table{}, errors.Wrapf(err, "unable to fetch table fkey info (%s)", name)
 	}
 
+	if uc, ok := c.(UniqueKeyConstructor); ok {
+		if t.UniqueKeys, err = uc.UniqueKeyInfo(schema, name); err != nil {
+			return Table{}, errors.Wrapf(err, "unable to fetch table unique key info (%s)", name)
+		}
+	}
+
 	filterPrimaryKey(t, whitelist, blacklist)
 	filterForeignKeys(t, whitelist, blacklist)
+	filterUniqueKeys(t, whitelist, blacklist)
 
 	setIsJoinTable(t)
 
@@ -334,6 +347,28 @@ func filterForeignKeys(t *Table, whitelist, blacklist []string) {
 		}
 	}
 	t.FKeys = fkeys
+}
+
+// filterUniqueKeys drops any unique key set that references excluded columns.
+func filterUniqueKeys(t *Table, whitelist, blacklist []string) {
+	if len(t.UniqueKeys) == 0 {
+		return
+	}
+
+	filtered := make([][]string, 0, len(t.UniqueKeys))
+	for _, keyCols := range t.UniqueKeys {
+		keep := len(keyCols) > 0
+		for _, c := range keyCols {
+			if !knownColumn(t.Name, c, whitelist, blacklist) {
+				keep = false
+				break
+			}
+		}
+		if keep {
+			filtered = append(filtered, keyCols)
+		}
+	}
+	t.UniqueKeys = filtered
 }
 
 // setIsJoinTable if there are:

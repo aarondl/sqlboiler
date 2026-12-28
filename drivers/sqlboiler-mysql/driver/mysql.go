@@ -445,6 +445,48 @@ func (m *MySQLDriver) PrimaryKeyInfo(schema, tableName string) (*drivers.Primary
 	return pkey, nil
 }
 
+// UniqueKeyInfo returns the column sets for all primary and unique keys on a table.
+func (m *MySQLDriver) UniqueKeyInfo(schema, tableName string) ([][]string, error) {
+	query := `
+	select tc.constraint_name, kcu.column_name
+	from information_schema.table_constraints as tc
+	inner join information_schema.key_column_usage as kcu
+		on tc.constraint_name = kcu.constraint_name
+		and tc.table_schema = kcu.table_schema
+		and tc.table_name = kcu.table_name
+	where tc.table_name = ?
+		and tc.table_schema = ?
+		and (tc.constraint_type = 'PRIMARY KEY' or tc.constraint_type = 'UNIQUE')
+	order by tc.constraint_type = 'PRIMARY KEY' desc, tc.constraint_name, kcu.ordinal_position;`
+
+	rows, err := m.conn.Query(query, tableName, schema)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var uniqueKeys [][]string
+	indexByName := make(map[string]int)
+	for rows.Next() {
+		var constraintName, colName string
+		if err := rows.Scan(&constraintName, &colName); err != nil {
+			return nil, err
+		}
+		idx, ok := indexByName[constraintName]
+		if !ok {
+			idx = len(uniqueKeys)
+			indexByName[constraintName] = idx
+			uniqueKeys = append(uniqueKeys, nil)
+		}
+		uniqueKeys[idx] = append(uniqueKeys[idx], colName)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return uniqueKeys, nil
+}
+
 // ForeignKeyInfo retrieves the foreign keys for a given table name.
 func (m *MySQLDriver) ForeignKeyInfo(schema, tableName string) ([]drivers.ForeignKey, error) {
 	dbForeignKeys, err := m.foreignKeyInfoFromDB(schema, tableName)

@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"testing"
+	"text/template"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
@@ -223,4 +224,118 @@ func TestColumns_RowsErr(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "simulated row iteration error")
 	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestUniqueKeyInfo(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer db.Close()
+
+	rows := sqlmock.NewRows([]string{"constraint_name", "column_name"}).
+		AddRow("PRIMARY", "id").
+		AddRow("uk_node", "node_id").
+		AddRow("uk_node", "node_type")
+
+	mock.ExpectQuery(`select tc\.constraint_name, kcu\.column_name`).
+		WithArgs("events", "testschema").
+		WillReturnRows(rows)
+
+	m := &MySQLDriver{conn: db}
+	keys, err := m.UniqueKeyInfo("testschema", "events")
+	require.NoError(t, err)
+	require.Equal(t, [][]string{
+		{"id"},
+		{"node_id", "node_type"},
+	}, keys)
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestUniqueKeyInfo_RowsErr(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	defer db.Close()
+
+	rows := sqlmock.NewRows([]string{"constraint_name", "column_name"}).
+		AddRow("uk_node", "node_id").
+		RowError(0, fmt.Errorf("row iteration failed"))
+
+	mock.ExpectQuery(`select tc\.constraint_name, kcu\.column_name`).
+		WithArgs("events", "testschema").
+		WillReturnRows(rows)
+
+	m := &MySQLDriver{conn: db}
+	_, err = m.UniqueKeyInfo("testschema", "events")
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "row iteration failed")
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+type testTableAlias struct {
+	UpSingular   string
+	DownSingular string
+	UpPlural     string
+}
+
+func (a testTableAlias) Column(s string) string { return s }
+
+type testAliases struct{}
+
+func (testAliases) Table(string) testTableAlias {
+	return testTableAlias{
+		UpSingular:   "Event",
+		DownSingular: "event",
+		UpPlural:     "Events",
+	}
+}
+
+type testTemplateData struct {
+	Table struct {
+		Name             string
+		IsView           bool
+		ViewCapabilities drivers.ViewCapabilities
+		Columns          []drivers.Column
+		PKey             *drivers.PrimaryKey
+		UniqueKeys       [][]string
+		CanLastInsertID  bool
+	}
+	Aliases   testAliases
+	PkgName   string
+	LQ, RQ    string
+	AddGlobal bool
+	AddPanic  bool
+	NoContext bool
+	NoHooks   bool
+}
+
+func (testTemplateData) SchemaTable(s string) string { return s }
+
+func TestUpsertTemplateIncludesCompositeUniqueColumnSets(t *testing.T) {
+	rawTpl, err := templates.ReadFile("override/main/17_upsert.go.tpl")
+	require.NoError(t, err)
+
+	tpl, err := template.New("upsert").Funcs(template.FuncMap{
+		"filterColumnsByAuto": func(_ bool, _ []drivers.Column) bool { return false },
+	}).Parse(string(rawTpl) + `{{define "timestamp_upsert_helper"}}{{end}}`)
+	require.NoError(t, err)
+
+	data := testTemplateData{
+		PkgName: "models",
+		LQ:      "`",
+		RQ:      "`",
+	}
+	data.Table.Name = "events"
+	data.Table.Columns = []drivers.Column{
+		{Name: "id", Type: "int", Unique: true},
+		{Name: "node_id", Type: "int"},
+		{Name: "node_type", Type: "string"},
+	}
+	data.Table.PKey = &drivers.PrimaryKey{Columns: []string{"id"}}
+	data.Table.UniqueKeys = [][]string{{"id"}, {"node_id", "node_type"}}
+
+	var buf bytes.Buffer
+	require.NoError(t, tpl.Execute(&buf, data))
+	rendered := buf.String()
+	require.Contains(t, rendered, "var mySQLEventUniqueColumnSets = [][]string{")
+	require.Contains(t, rendered, "\"node_id\",\n\t\t\"node_type\",")
+	require.Contains(t, rendered, "for _, set := range mySQLEventUniqueColumnSets")
 }
