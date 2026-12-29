@@ -686,7 +686,7 @@ func TestRemoveSoftDeleteWhere(t *testing.T) {
 	q = &Query{}
 	AppendWhere(q, "a")
 	AppendWhere(q, "b")
-	AppendWhere(q, `"hello"."deleted_at" is null`)
+	AppendWhere(q, `[hello].[deleted_at] is null`)
 	AppendWhere(q, "deleted_at = false")
 	RemoveSoftDeleteWhere(q)
 

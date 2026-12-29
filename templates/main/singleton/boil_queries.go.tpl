@@ -19,7 +19,7 @@ var dialect = drivers.Dialect{
 
 {{- if and (.AutoColumns.Deleted) (ne $.AutoColumns.Deleted "deleted_at") }}
     func init() {
-        queries.SetRemoveSoftDeleteRgx(regexp.MustCompile("{{$.AutoColumns.Deleted}}[\"'`]? is null"))
+        queries.SetRemoveSoftDeleteRgx(regexp.MustCompile("{{$.AutoColumns.Deleted}}[\"'`\\]]? is null"))
     }
 {{- end }}
 
