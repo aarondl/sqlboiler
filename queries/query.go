@@ -490,7 +490,7 @@ func RemoveSoftDeleteWhere(q *Query) {
 	q.removeSoftDelete = true
 }
 
-var removeSoftDeleteRgx = regexp.MustCompile("deleted_at[\"'`]? is null")
+var removeSoftDeleteRgx = regexp.MustCompile("deleted_at[\"'`\\]]? is null")
 
 // SetRemoveSoftDeleteRgx sets the removeSoftDeleteRgx variable to support
 // qm.Where method to work with a custom soft delete auto-column name.

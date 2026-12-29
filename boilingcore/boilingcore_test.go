@@ -25,6 +25,50 @@ func TestNew(t *testing.T) {
 	testNew(t, Aliases{})
 }
 
+func TestEagerSoftDeleteQuoting(t *testing.T) {
+	driver := &mocks.MockDriver{}
+	db, err := driver.Assemble(drivers.Config{drivers.ConfigSchema: "app"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range db.Tables {
+		table := &db.Tables[i]
+		if !table.IsJoinTable {
+			table.Columns = append(table.Columns, drivers.Column{Name: "deleted_at", Type: "null.Time"})
+		}
+	}
+	s := State{Config: &Config{NoTests: true}, Driver: driver}
+	if _, err := s.initTemplates(); err != nil {
+		t.Fatal(err)
+	}
+	data := templateData{
+		Tables:         db.Tables,
+		Schema:         "app",
+		Dialect:        db.Dialect,
+		AddSoftDeletes: true,
+		LQ:             strmangle.QuoteCharacter(db.Dialect.LQ),
+		RQ:             strmangle.QuoteCharacter(db.Dialect.RQ),
+	}
+	data.Dialect.UseSchema = true
+	FillAliases(&data.Aliases, data.Tables)
+
+	for _, tc := range []struct{ template, table, foreign string }{
+		{"07_relationship_to_one_eager.go.tpl", "licenses", "pilots"},
+		{"08_relationship_one_to_one_eager.go.tpl", "pilots", "jets"},
+		{"09_relationship_to_many_eager.go.tpl", "pilots", "licenses"},
+	} {
+		data.Table = drivers.GetTable(data.Tables, tc.table)
+		var buf bytes.Buffer
+		if err := s.Templates.ExecuteTemplate(&buf, filepath.Join("main", tc.template), &data); err != nil {
+			t.Fatal(err)
+		}
+		want := fmt.Sprintf(`qmhelper.WhereIsNull(%q)`, `"app"."`+tc.foreign+`"."deleted_at"`)
+		if !bytes.Contains(buf.Bytes(), []byte(want)) {
+			t.Errorf("%s: expected %s", tc.template, want)
+		}
+	}
+}
+
 func TestNewWithAliases(t *testing.T) {
 	aliases := Aliases{Tables: make(map[string]TableAlias)}
 	mockDriver := mocks.MockDriver{}
