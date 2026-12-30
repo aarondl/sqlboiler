@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/ericlagergren/decimal"
 	"github.com/aarondl/sqlboiler/v4/queries/qmhelper"
+	"github.com/ericlagergren/decimal"
 )
 
 func TestDecimal_Value(t *testing.T) {
@@ -48,6 +48,24 @@ func TestDecimal_Value(t *testing.T) {
 	nan := Decimal{Big: new(decimal.Big).SetNaN(true)}
 	if _, err := nan.Value(); err == nil {
 		t.Error("nan should not be passed into the database")
+	}
+}
+
+func TestDecimal_Format(t *testing.T) {
+	t.Parallel()
+
+	var zero Decimal
+	amount := NewDecimal(decimal.New(1234, 2))
+
+	// Debug logging prints the query arguments as a slice.
+	if got, want := fmt.Sprint([]any{zero, NullDecimal{}, amount}), "[0 nil 12.34]"; got != want {
+		t.Errorf("debug arguments: got %q, want %q", got, want)
+	}
+	if got := fmt.Sprintf("%.2f", &zero); got != "0.00" {
+		t.Errorf("formatted zero: got %q, want 0.00", got)
+	}
+	if zero.Big != nil {
+		t.Error("formatting initialized the receiver")
 	}
 }
 
