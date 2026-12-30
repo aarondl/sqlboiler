@@ -61,6 +61,14 @@ func (d Decimal) Value() (driver.Value, error) {
 	return decimalValue(d.Big, false)
 }
 
+// Format treats a nil Big as zero, consistent with Value.
+func (d Decimal) Format(f fmt.State, verb rune) {
+	if d.Big == nil {
+		d.Big = new(decimal.Big)
+	}
+	d.Big.Format(f, verb)
+}
+
 // Scan implements sql.Scanner.
 func (d *Decimal) Scan(val any) error {
 	newD, err := decimalScan(d.Big, val, false)
