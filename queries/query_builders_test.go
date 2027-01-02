@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/davecgh/go-spew/spew"
 	"github.com/aarondl/sqlboiler/v4/drivers"
+	"github.com/davecgh/go-spew/spew"
 )
 
 var writeGoldenFiles = flag.Bool(
@@ -349,6 +349,18 @@ func TestNotInClause(t *testing.T) {
 		},
 		{
 			q: Query{
+				where: []where{{kind: whereKindNotIn, clause: "id not in ?)", args: []any{}}},
+			},
+			expect: ` WHERE (1=1))`,
+		},
+		{
+			q: Query{
+				where: []where{{kind: whereKindNotIn, clause: "(id not in ?)", args: []any{}}},
+			},
+			expect: ` WHERE ((1=1))`,
+		},
+		{
+			q: Query{
 				where: []where{{kind: whereKindNotIn, clause: "a not in ?", args: []any{1}, orSeparator: true}},
 			},
 			expect: ` WHERE ("a" NOT IN ($1))`,
@@ -392,6 +404,28 @@ func TestInClause(t *testing.T) {
 			args:   []any{1},
 		},
 
+		{
+			q: Query{
+				where: []where{
+					{kind: whereKindIn, clause: "(id IN ?", args: []any{1, 2}},
+					{kind: whereKindIn, clause: "id in ?)", args: []any{}, orSeparator: true},
+				},
+			},
+			expect: ` WHERE ((id IN ($1,$2)) OR (1=0))`,
+			args:   []any{1, 2},
+		},
+		{
+			q: Query{
+				where: []where{{kind: whereKindIn, clause: "(id in ?)", args: []any{}}},
+			},
+			expect: ` WHERE ((1=0))`,
+		},
+		{
+			q: Query{
+				where: []where{{kind: whereKindIn, clause: "(name, age) in ?", args: []any{}}},
+			},
+			expect: ` WHERE (1=0)`,
+		},
 		{
 			q: Query{
 				where: []where{{kind: whereKindIn, clause: "a in ?", args: []any{1}, orSeparator: true}},

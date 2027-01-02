@@ -342,6 +342,25 @@ func writeAsStatements(q *Query) []string {
 	return cols
 }
 
+// unmatchedParens counts parentheses in s that are not closed or opened
+// within s, so empty IN clauses can keep custom grouping parentheses.
+func unmatchedParens(s string) (opens, closes int) {
+	depth := 0
+	for _, r := range s {
+		switch r {
+		case '(':
+			depth++
+		case ')':
+			if depth > 0 {
+				depth--
+			} else {
+				closes++
+			}
+		}
+	}
+	return depth, closes
+}
+
 // whereClause parses a where slice and converts it into a
 // single WHERE clause like:
 // WHERE (a=$1) AND (b=$2) AND (a,b) in (($3, $4), ($5, $6))
@@ -402,6 +421,12 @@ ManualParen:
 			buf.WriteByte(')')
 		case whereKindIn, whereKindNotIn:
 			ln := len(where.args)
+			var matches []string
+			if where.kind == whereKindIn {
+				matches = rgxInClause.FindStringSubmatch(where.clause)
+			} else {
+				matches = rgxNotInClause.FindStringSubmatch(where.clause)
+			}
 			// WHERE IN () is invalid sql, so it is difficult to simply run code like:
 			// for _, u := range model.Users(qm.WhereIn("id IN ?",uids...)).AllP(db) {
 			//    ...
@@ -409,19 +434,21 @@ ManualParen:
 			// instead when we see empty IN we produce 1=0 so it can still be chained
 			// with other queries
 			if ln == 0 {
+				var opens, closes int
+				if matches != nil {
+					leftOpens, leftCloses := unmatchedParens(matches[1])
+					rightOpens, rightCloses := unmatchedParens(matches[2])
+					opens = leftOpens + rightOpens
+					closes = leftCloses + rightCloses
+				}
+				buf.WriteString(strings.Repeat("(", opens))
 				if where.kind == whereKindIn {
 					buf.WriteString("(1=0)")
 				} else if where.kind == whereKindNotIn {
 					buf.WriteString("(1=1)")
 				}
+				buf.WriteString(strings.Repeat(")", closes))
 				break
-			}
-
-			var matches []string
-			if where.kind == whereKindIn {
-				matches = rgxInClause.FindStringSubmatch(where.clause)
-			} else {
-				matches = rgxNotInClause.FindStringSubmatch(where.clause)
 			}
 
 			// If we can't find any matches attempt a simple replace with 1 group.
@@ -643,4 +670,3 @@ func writeCTEs(q *Query, buf *bytes.Buffer, args *[]any) {
 	fmt.Fprint(buf, resp)
 	strmangle.PutBuffer(withBuf)
 }
-
