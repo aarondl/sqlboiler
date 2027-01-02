@@ -22,6 +22,7 @@ package types
 import (
 	"database/sql"
 	"database/sql/driver"
+	"fmt"
 	"strings"
 
 	"github.com/aarondl/null/v8"
@@ -62,8 +63,17 @@ func hQuote(s any) string {
 // hstore column's database value is NULL, then h is set to nil instead.
 func (h *HStore) Scan(value any) error {
 	if value == nil {
-		h = nil
+		*h = nil
 		return nil
+	}
+	var data []byte
+	switch v := value.(type) {
+	case []byte:
+		data = v
+	case string:
+		data = []byte(v)
+	default:
+		return fmt.Errorf("incompatible type for hstore: %T", value)
 	}
 	*h = make(map[string]null.String)
 	var b byte
@@ -73,7 +83,7 @@ func (h *HStore) Scan(value any) error {
 	didQuote := false
 	sawSlash := false
 	bindex := 0
-	for bindex, b = range value.([]byte) {
+	for bindex, b = range data {
 		if sawSlash {
 			pair[pi] = append(pair[pi], b)
 			sawSlash = false
@@ -139,7 +149,7 @@ func (h HStore) Value() (driver.Value, error) {
 		thispart := hQuote(key) + "=>" + hQuote(val)
 		parts = append(parts, thispart)
 	}
-	return []byte(strings.Join(parts, ",")), nil
+	return strings.Join(parts, ","), nil
 }
 
 // Randomize for sqlboiler
