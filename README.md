@@ -71,7 +71,7 @@ of that SQLBoiler also confers the following benefits:
 
 # Table of Contents
 
-- [SQLBoiler](#sqlboiler)
+- [SQLBoiler](#about-sqlboiler)
   - [Why another ORM](#why-another-orm)
   - [About SQL Boiler](#about-sql-boiler)
     - [Features](#features)
@@ -1386,7 +1386,7 @@ in combination with your own custom, non-generated model.
 
 For a comprehensive ruleset for `Bind()` you can refer to our [pkg.go.dev](https://pkg.go.dev/github.com/aarondl/sqlboiler/v4/queries#Bind).
 
-The `Bind()` [Finisher](#finisher) allows the results of a query built with
+The `Bind()` [Finisher](#finishers) allows the results of a query built with
 the [Raw SQL](#raw-query) method or the [Query Builder](#query-building) methods to be bound
 to your generated struct objects, or your own custom struct objects.
 
